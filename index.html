@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>连通性测试页</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --fg:#e2e8f0; --muted:#94a3b8; --ok:#4ade80; --warn:#fbbf24; --err:#f87171; --accent:#38bdf8; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--fg); min-height:100vh; padding:24px; }
+  .wrap { max-width:640px; margin:0 auto; }
+  h1 { font-size:20px; font-weight:600; margin-bottom:4px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:20px; }
+  .card { background:var(--card); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+  .card h2 { font-size:13px; color:var(--muted); font-weight:500; margin-bottom:10px; letter-spacing:.5px; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid rgba(148,163,184,.12); font-size:14px; }
+  .row:last-child { border-bottom:none; }
+  .row .k { color:var(--muted); flex-shrink:0; }
+  .row .v { text-align:right; word-break:break-all; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; }
+  .badge { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+  .badge.ok { background:rgba(74,222,128,.15); color:var(--ok); }
+  .badge.warn { background:rgba(251,191,36,.15); color:var(--warn); }
+  .badge.err { background:rgba(248,113,113,.15); color:var(--err); }
+  .checks .row { align-items:center; }
+  footer { color:var(--muted); font-size:12px; text-align:center; margin-top:18px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>连通性测试页</h1>
+  <div class="sub">部署在魔搭实例上 · 打开本页即完成一次外部访问验证</div>
+
+  <div class="card">
+    <h2>访问信息</h2>
+    <div class="row"><span class="k">页面地址</span><span class="v" id="url">-</span></div>
+    <div class="row"><span class="k">访问时间</span><span class="v" id="time">-</span></div>
+    <div class="row"><span class="k">客户端 IP</span><span class="v" id="cip">检测中…</span></div>
+    <div class="row"><span class="k">User-Agent</span><span class="v" id="ua">-</span></div>
+    <div class="row"><span class="k">查询参数</span><span class="v" id="query">-</span></div>
+  </div>
+
+  <div class="card checks">
+    <h2>自检结果</h2>
+    <div class="row"><span class="k">页面加载</span><span class="v"><span class="badge ok" id="b1">通过</span></span></div>
+    <div class="row"><span class="k">服务端 API (/api/info)</span><span class="v"><span class="badge" id="b2">检测中…</span></span></div>
+    <div class="row"><span class="k">出站网络 (ipify)</span><span class="v"><span class="badge" id="b3">检测中…</span></span></div>
+  </div>
+
+  <footer>测试页 · 数据仅在本次访问时生成</footer>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  $('url').textContent = location.href;
+  $('time').textContent = new Date().toLocaleString('zh-CN', {hour12:false});
+  $('ua').textContent = navigator.userAgent;
+  $('query').textContent = location.search === '' ? '(无)' : location.search;
+
+  function badge(id, ok, text) {
+    const b = $(id);
+    b.textContent = text;
+    b.className = 'badge ' + (ok ? 'ok' : 'err');
+  }
+
+  // 服务端 API
+  fetch('/api/info').then(r => r.json()).then(d => {
+    badge('b2', true, '通过');
+    if (d && d.client_ip) $('cip').textContent = d.client_ip;
+    if (d && d.server_time) {
+      // 服务端时间一并展示在访问时间后面
+      $('time').textContent += ' / 服务端 ' + d.server_time;
+    }
+  }).catch(() => badge('b2', false, '失败'));
+
+  // 出站网络(浏览器侧)
+  fetch('https://api.ipify.org?format=json')
+    .then(r => r.json())
+    .then(d => { badge('b3', true, '通过'); if (!$('cip').textContent || $('cip').textContent === '检测中…') $('cip').textContent = d.ip + ' (浏览器出口)'; })
+    .catch(() => { badge('b3', false, '失败'); $('cip').textContent = '无法获取(页面仍可访问)'; });
+</script>
+</body>
+</html>
